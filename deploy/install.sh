@@ -49,6 +49,14 @@ else
   fail=1
 fi
 
+# The brain reads CLAUDE.md and skills from its working directory upward, and
+# that is ~ by default — so the repo's copies are below it and never load.
+if [ -x ./link_context.sh ]; then
+  ./link_context.sh --yes >/dev/null 2>&1 \
+    && ok "standing context linked into the working directory" \
+    || note "run ./link_context.sh to check the brain can read CLAUDE.md"
+fi
+
 if [ -f .env ]; then
   ok ".env present"
   chmod 600 .env 2>/dev/null && ok ".env locked to your user (chmod 600)"

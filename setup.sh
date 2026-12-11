@@ -129,7 +129,15 @@ if [ -n "$(envval FISH_AUDIO_API_KEY)" ]; then
   fi
 fi
 
-# ── 6. go ──────────────────────────────────────────────────────
+# ── 6. standing context ────────────────────────────────────────
+# JARVIS_WORKDIR defaults to ~ so JARVIS can see every project on the box, and
+# Claude Code only reads CLAUDE.md and skills from the working directory
+# upward. Without these links the brain runs with no idea what it is.
+echo
+bold "Standing context"
+./link_context.sh --yes | sed -n '4,$p'
+
+# ── 7. go ──────────────────────────────────────────────────────
 PORT="$(envval JARVIS_PORT)"; PORT="${PORT:-8720}"
 echo
 bold "Starting JARVIS on http://localhost:$PORT"

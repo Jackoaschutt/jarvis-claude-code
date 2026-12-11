@@ -282,6 +282,30 @@ All optional, all in `.env` — see `.env.example`.
 | `JARVIS_WORKDIR` | `~` | what Claude can see |
 | `CLAUDE_CMD` | auto-detected | absolute path if `claude` isn't on PATH |
 
+### What the brain can read
+
+`JARVIS_WORKDIR` is the directory `claude -p` runs in, and `.env.example` sets
+it to `~` on purpose — so JARVIS can see every project on the box, not just
+this one.
+
+That has a consequence worth knowing. Claude Code reads `CLAUDE.md` from the
+working directory and its parents, and finds skills under `.claude/skills`
+there. Neither walks *down* into subdirectories. So with the default workdir,
+this repo's `CLAUDE.md` and `.agents/skills/` sit below where the brain is
+looking and never load — JARVIS runs knowing nothing about itself, its vault,
+or that an API key would bypass the subscription.
+
+```bash
+./link_context.sh          # show what it would do
+./link_context.sh --yes    # link it
+```
+
+Two symlinks, git stays the single source of truth, re-running is safe, and it
+will not overwrite a `CLAUDE.md` you wrote yourself — it prints the `@` import
+line to add instead. `setup.sh` and `deploy/install.sh` both run it. If you
+point `JARVIS_WORKDIR` at this repo instead, there is nothing to link and the
+script says so.
+
 ## On your phone
 
 JARVIS binds to loopback, so a phone cannot reach it by default. The safe way
@@ -444,7 +468,8 @@ installer caps it tighter still, and it warns if the disk is above 85%.
 server.py      HTTP + NDJSON streaming, token auth
 runtime.py     drives `claude -p --output-format stream-json`
 memory.py      vault -> graph, recall, per-turn context
-CLAUDE.md      project context, loaded on every turn
+CLAUDE.md      standing context for the brain, read every turn
+link_context.sh  puts CLAUDE.md + skills where the brain looks
 commands.py    slash commands + demo fixtures
 voice.py       Fish Audio TTS/STT (optional)
 seed_vault.py  writes the sample vault
