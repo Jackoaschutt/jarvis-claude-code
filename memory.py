@@ -149,8 +149,8 @@ def _readable(body):
     return text
 
 
-# Light stemming: Porter step 1 only (plurals and -ed/-ing, with the rules that
-# restore a dropped "e"). Without it, exact token matching is strictly worse
+# Light stemming: Porter step 1 (plurals, -ed/-ing with the rules that restore a
+# dropped "e", and a trailing y), plus the -ie nouns Porter leaves alone. Without it, exact token matching is strictly worse
 # than the substring matching it replaced — "how should I price this" found
 # "Pricing" before, because "price" is a substring of "pricing", and would
 # find nothing now. Step 1 maps both to "price" and that case is the common
@@ -162,17 +162,37 @@ def _readable(body):
 _VOWELS = frozenset("aeiou")
 
 
+def _is_vowel(word, i):
+    """Porter's rule: y counts as a vowel only after a consonant."""
+    if word[i] in _VOWELS:
+        return True
+    return word[i] == "y" and i > 0 and word[i - 1] not in _VOWELS
+
+
+def _measure(stem):
+    """Porter's m: how many vowel-then-consonant runs the stem has.
+
+    This is the part that decides whether a dropped "e" comes back. Without
+    it, "marketing" lost its "ing" to leave "market", saw consonant-vowel-
+    consonant at the end and became "markete" — so "market" and "marketing"
+    stopped being the same word and asking about the market missed the note
+    about the marketing site. The restore only applies at m == 1.
+    """
+    shape = ["v" if _is_vowel(stem, i) else "c" for i in range(len(stem))]
+    return sum(1 for i in range(1, len(shape))
+               if shape[i] == "c" and shape[i - 1] == "v")
+
+
 def _has_vowel(stem):
-    return any(c in _VOWELS for c in stem)
+    return any(_is_vowel(stem, i) for i in range(len(stem)))
 
 
 def _cvc(stem):
     """Ends consonant-vowel-consonant, the shape that wants its "e" back."""
     if len(stem) < 3:
         return False
-    a, b, c = stem[-3], stem[-2], stem[-1]
-    return (a not in _VOWELS and b in _VOWELS and c not in _VOWELS
-            and c not in "wxy")
+    return (not _is_vowel(stem, -3) and _is_vowel(stem, -2)
+            and not _is_vowel(stem, -1) and stem[-1] not in "wxy")
 
 
 def _restore(stem):
@@ -180,7 +200,7 @@ def _restore(stem):
         return stem + "e"
     if len(stem) > 1 and stem[-1] == stem[-2] and stem[-1] not in "lsz":
         return stem[:-1]
-    if _cvc(stem):
+    if _measure(stem) == 1 and _cvc(stem):
         return stem + "e"
     return stem
 
@@ -196,14 +216,22 @@ def _stem(word):
     elif word.endswith("s") and len(word) > 3:
         word = word[:-1]
     # 1b - past tense and gerunds
-    if word.endswith("eed"):
-        return word
-    for suffix in ("ing", "ed"):
-        if word.endswith(suffix):
-            base = word[: -len(suffix)]
-            if _has_vowel(base):
-                return _restore(base)
-            break
+    if not word.endswith("eed"):
+        for suffix in ("ing", "ed"):
+            if word.endswith(suffix):
+                base = word[: -len(suffix)]
+                if _has_vowel(base):
+                    word = _restore(base)
+                break
+    # 1c - a trailing y behaves like the i its plural turns into, so "sparky"
+    # and "sparkies" land on the same token.
+    if len(word) > 2 and word.endswith("y") and _has_vowel(word[:-1]):
+        word = word[:-1] + "i"
+    # The -ie nouns, which Porter leaves alone and this vault is full of:
+    # without this, "tradie" and "tradies" are different words, and the most
+    # load-bearing noun in the business does not match its own note.
+    if len(word) > 3 and word.endswith("ie"):
+        word = word[:-1]
     return word
 
 
@@ -271,10 +299,21 @@ def build_graph(force=False):
                 )
                 prose = _readable(body)
                 tags = " ".join(nodes[key]["tags"])
+                # Obsidian's own `aliases:` convention. Lexical scoring cannot
+                # bridge a synonym: "what is stopping me getting paid" shares
+                # no word with a note called "What is blocking revenue", so it
+                # missed entirely. Aliases let the vault say what a note is
+                # also called, which keeps the fix in the operator's hands and
+                # out of a synonym table in here.
+                aliases = [a.strip() for a in (meta.get("aliases") or "").split(",")
+                           if a.strip()]
+                names = [title] + aliases
                 docs[key] = dict(
                     body=" ".join(prose.split()),
-                    tf=_term_frequencies(title, prose + " " + tags),
-                    title_terms=frozenset(_tokens(title)),
+                    tf=_term_frequencies(names, prose + " " + tags),
+                    name_terms=[frozenset(_tokens(n)) for n in names
+                                if _tokens(n)],
+                    names_raw=tuple(names),
                     age=_age_days(meta.get("updated", "")),
                 )
                 by_title[key] = key
@@ -316,13 +355,14 @@ def build_graph(force=False):
         return data
 
 
-def _term_frequencies(title, body):
-    """BM25F term counts: title tokens weighted, then folded in with the body."""
+def _term_frequencies(names, body):
+    """BM25F term counts: the note's names weighted, then folded in with the body."""
     tf = {}
     for token in _tokens(body):
         tf[token] = tf.get(token, 0.0) + 1.0
-    for token in _tokens(title):
-        tf[token] = tf.get(token, 0.0) + TITLE_WEIGHT
+    for name in names:
+        for token in _tokens(name):
+            tf[token] = tf.get(token, 0.0) + TITLE_WEIGHT
     return tf
 
 
@@ -368,6 +408,32 @@ def _bm25(idx, terms):
     return scores
 
 
+def _by_name(idx, message):
+    """Last resort for a question built entirely from function words.
+
+    "who is this for" tokenises to nothing — every word is a stopword — so
+    scoring never sees it and recall returns an empty prompt. A note that
+    declares exactly that phrase as an alias could not be reached. So when
+    nothing survives tokenising, match the phrase against the names instead.
+    Scored by how much of the question the name accounts for.
+    """
+    phrase = " ".join(TOKEN.findall((message or "").lower()))
+    if not phrase:
+        return []
+    out = []
+    for key, doc in idx["docs"].items():
+        node = idx["nodes"].get(key)
+        if node is None:
+            continue
+        for name in doc.get("names_raw") or ():
+            spoken = " ".join(TOKEN.findall(name.lower()))
+            if spoken and (spoken in phrase or phrase in spoken):
+                out.append((len(spoken) / max(len(phrase), len(spoken)), node))
+                break
+    out.sort(key=lambda pair: (-pair[0], pair[1]["title"]))
+    return out
+
+
 def _scored(message):
     """The vault notes a message is about, best first, as (score, node) pairs.
 
@@ -375,9 +441,11 @@ def _scored(message):
     expansion so a hit pulls in what it links to, then a recency nudge.
     """
     idx = _index()
-    terms = _tokens(message or "")
-    if not terms or not idx["total"]:
+    if not idx["total"]:
         return []
+    terms = _tokens(message or "")
+    if not terms:
+        return _by_name(idx, message)
 
     base = _bm25(idx, terms)
     if not base:
@@ -385,9 +453,10 @@ def _scored(message):
 
     asked = set(terms)
     for key in list(base):
-        title_terms = idx["docs"][key].get("title_terms") or frozenset()
-        if title_terms:
-            covered = len(title_terms & asked) / len(title_terms)
+        covered = 0.0
+        for name_terms in idx["docs"][key].get("name_terms") or ():
+            covered = max(covered, len(name_terms & asked) / len(name_terms))
+        if covered:
             base[key] *= 1.0 + TITLE_MATCH_BOOST * covered
 
     # One hop, read from `base` throughout so expansion cannot feed itself: a

@@ -134,13 +134,33 @@ Three things follow for how you write notes:
   loud. Asking about "pricing" focuses the note called `Pricing`, not whatever
   else mentions the word.
 - **Links are part of recall, not decoration.** A note adjacent to a hit
-  inherits part of its score, so asking about pricing also surfaces
-  `[[Risk — Performance pricing]]`. An unlinked note is an island and is
-  harder to reach.
+  inherits part of its score, so asking about the ad campaign also surfaces
+  `[[What is blocking revenue]]`. An unlinked note is an island and is harder
+  to reach.
+- **`aliases:` is how you fix a miss.** Recall matches words, so a question
+  phrased in other words than the note finds nothing: "what is stopping me
+  getting paid" shares no word with a note called `What is blocking revenue`,
+  and "what do i charge" shares none with `Pricing`. Both recalled nothing at
+  all until the notes declared what they are also called.
+
+```markdown
+---
+type: note
+aliases: charge, what do i charge, cost, how much, price, fees
+updated: 2026-11-25
+---
+```
+
+Spoken questions are the ones that miss, which matters when speaking is the
+whole interface. On the fifteen questions this was tuned against, the right
+note went from seven to thirteen in the four that get injected — the aliases
+did that, not the scoring.
 
 Short words work — `car`, `fee`, `ROI` — and word endings are forgiven, so
-"price" finds `Pricing`. Function words are ignored, so "what about the" on
-its own recalls nothing rather than everything.
+"price" finds `Pricing` and "tradie" finds `Tradies`. Function words are
+ignored, so "what about the" recalls nothing rather than everything; a
+question that is *entirely* function words, like "who is this for", is matched
+against note names and aliases instead.
 
 ## Orchestration, and what is deliberately not installed
 
