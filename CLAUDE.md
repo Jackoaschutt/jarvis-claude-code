@@ -8,7 +8,9 @@ loads only when it is needed.
 
 ## What this is
 
-A local voice-and-graph front end for Claude Code. Two halves fused:
+A local voice-and-graph front end for Claude Code, and the operator's working
+memory for **LeadBack** — missed-call text-back for Australian tradies,
+leadback.tech. Two halves fused:
 
 - **The HUD** (`server.py`, `ui/`) — command matrix, telemetry, action log.
 - **The memory graph** (`memory.py`, `vault/*.md`) — one node per note, one
@@ -49,22 +51,36 @@ Frontmatter sets the node type, wiki links make the edges:
 
 ```markdown
 ---
-type: client
-updated: 2026-08-18
+type: note
+aliases: legal, is it legal, compliance, consent
+updated: 2026-11-25
 ---
 
-# Copper & Rye
+# Risk — Australian SMS rules
 
-Independent distillery. Won through [[Outbound campaign]].
+Replying to someone who just rang sits on safer ground than outbound.
+
+[[Missed call text back]] [[The product]]
 ```
 
-Two things follow when you write a note:
+Three things follow when you write a note:
 
 - **Set `type:` and `updated:`.** Type picks the node colour; `updated` feeds a
   recency nudge in recall. A note with neither still works, just scores flatter.
 - **Link it to something that exists.** An unlinked note is an island — it
   cannot be reached by graph expansion and is far less likely to be recalled.
   Edges to a title that does not exist are dropped silently.
+- **Give it `aliases:` if it would be asked for in other words.** Recall is
+  lexical. "What is blocking revenue" shares no word with "what is stopping me
+  getting paid", and before it had aliases that question recalled nothing at
+  all. Comma-separated, in the words the operator would actually say.
+
+**Where something is not known, write a note saying so — never a plausible
+number.** These notes go into the system prompt every turn, so an invention
+here does not sit quietly in a file; it becomes something you believe and
+reason from. The vault this one replaced was 133 invented notes and it shaped
+two months of answers. `Open question — Traffic` is the shape to copy: it
+records what is not known and stops.
 
 `journal.py` appends to `Build log.md` on any turn that changed a file, so
 yesterday's work is recalled like any other note. Only turns that built
@@ -84,6 +100,19 @@ expansion takes the **maximum** inherited score rather than the sum (summing
 let hub notes accumulate past the note the question was about), and tokens are
 stemmed with Porter step 1 only (exact matching alone made "price" miss
 "Pricing").
+
+## Before you build anything
+
+Read `Traction` and `What is blocking revenue` before forming a view, and
+prefer them over anything you remember. As of 25 November 2026 the vault's own
+finding is that **nothing left is an engineering problem** — the product is
+built and has never been sold to a stranger, and the remaining blockers are
+administrative, cheap and measured in minutes.
+
+So when asked to build, say what the vault says first. "Everything works"
+means the checks pass, not that a real tradie's real customer was texted back.
+Writing more product is the comfortable move and the vault is explicit that it
+is not the constraint. Say that once, plainly, then do what is asked.
 
 ## Heavy multi-agent work
 

@@ -67,24 +67,41 @@ npx ruflo init            # run this in a scratch dir, not the project root
 Then let that directory be its own Claude Code session. JARVIS keeps answering
 on the subscription; the swarm is a thing you visit.
 
-## When it is worth it
+## When it is worth it — and for LeadBack, right now, it is not
 
-Worth it: a build with genuinely parallel independent tracks; a long
-refactor across many files where a reviewer agent earns its keep; work the
-operator wants to run unattended and audit afterwards.
+Check the vault before reaching for this, because the answer is currently no.
+`What is blocking revenue` says it plainly: "Not engineering. Every remaining
+blocker is administrative, cheap, and measured in minutes." `Traction` puts
+the product at zero paying clients and no stranger having ever used it, after
+two months of building.
 
-Not worth it: anything a single turn can finish. ruflo's own skill is blunt
-about this — "do NOT suggest ruflo for one-shot edits, simple bug fixes, or
-tasks a single agent can complete in one turn — the orchestration overhead
-isn't worth it." That applies doubly here, where the overhead lands on a voice
-interface.
+An orchestration framework multiplies engineering throughput. LeadBack does
+not have an engineering throughput problem — it has a Stripe account that
+takes twenty minutes, a mailbox costing a few dollars, thirty drafted emails
+unsent and a finished ad campaign that is paused. Spinning up a swarm against
+that is the comfortable move and it buys nothing. Say so rather than installing
+anything.
+
+So if the operator asks for swarms, answer in this order: what the vault says
+is actually blocking revenue, then that swarms are metered API usage, then how
+to run it anyway if they still want to. Their call, not yours — but they should
+hear the first part.
+
+It becomes worth considering if that changes: a build with genuinely parallel
+independent tracks, a long refactor across many files where a reviewer agent
+earns its keep, or work to run unattended and audit afterwards. ruflo's own
+skill is blunt on the floor — "do NOT suggest ruflo for one-shot edits, simple
+bug fixes, or tasks a single agent can complete in one turn." That applies
+doubly where the overhead lands on a voice interface.
 
 ## What not to borrow
 
 - **Do not swap the vault for ruflo's memory store.** SQLite plus HNSW vectors
   would retrieve well and would stop the memory being a folder of markdown the
   operator can open in Obsidian, which is the point of the project. `memory.py`
-  already does BM25F with graph expansion on stdlib alone.
+  already does BM25F with graph expansion on stdlib alone. Where recall does
+  miss, it is a synonym problem, and the fix is an `aliases:` line in the note
+  rather than a vector database — see `CLAUDE.md`.
 - **Do not copy its `CLAUDE.md` conventions.** Theirs is ~72 KB. Ours is read
   on every spoken turn.
 - **Do not install its hook set.** The published POSIX hooks shell out to `jq`
