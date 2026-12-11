@@ -114,6 +114,48 @@ it describes one specific business. The rule it follows is the one that
 matters — where something is not known, there is a note saying so rather than
 a plausible number, because these notes become things Claude believes.
 
+## How recall works
+
+Recall decides two things at once: which notes go into Claude's system prompt,
+and which node the graph focuses. So it is worth knowing what it does.
+
+It is BM25F over the whole note body, with the title as a weighted field, one
+hop of graph expansion, and a mild recency nudge from `updated:`. Standard
+library, no index on disk — the vault is the only source of truth, and the
+index rebuilds whenever a file's modification time changes. A full reindex of
+133 notes takes about 7 ms; a lookup, well under a millisecond.
+
+Three things follow for how you write notes:
+
+- **Everything in the note counts.** Recall reads the whole body, not a
+  preview of it, so a detail buried at the end is as findable as the first
+  line.
+- **Titles are the strongest signal.** Name a note what you would call it out
+  loud. Asking about "pricing" focuses the note called `Pricing`, not whatever
+  else mentions the word.
+- **Links are part of recall, not decoration.** A note adjacent to a hit
+  inherits part of its score, so asking about pricing also surfaces
+  `[[Risk — Performance pricing]]`. An unlinked note is an island and is
+  harder to reach.
+
+Short words work — `car`, `fee`, `ROI` — and word endings are forgiven, so
+"price" finds `Pricing`. Function words are ignored, so "what about the" on
+its own recalls nothing rather than everything.
+
+## Orchestration, and what is deliberately not installed
+
+There is a `ruflo` skill under `.agents/skills/ruflo/` covering
+[ruflo](https://github.com/ruvnet/ruflo) — rUv's multi-agent orchestration
+layer — for work that genuinely needs coordinated agents.
+
+It is not initialised into this project, for two reasons worth stating. Its
+`agent_execute` path dispatches on `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY` /
+`OLLAMA_API_KEY`, so swarms are metered API usage rather than subscription
+work. And `ruflo init` writes `.mcp.json` and `.claude/settings.json`, which
+`claude -p` would then load on every spoken turn — a large tool surface and a
+hook set charged against a voice interface that is not using them. Its
+coordination tools run locally and are fine; the skill says which is which.
+
 ## Commands
 
 | command | does |
@@ -382,6 +424,7 @@ installer caps it tighter still, and it warns if the disk is above 85%.
 server.py      HTTP + NDJSON streaming, token auth
 runtime.py     drives `claude -p --output-format stream-json`
 memory.py      vault -> graph, recall, per-turn context
+CLAUDE.md      project context, loaded on every turn
 commands.py    slash commands + demo fixtures
 voice.py       Fish Audio TTS/STT (optional)
 seed_vault.py  writes the sample vault
