@@ -366,9 +366,38 @@ SUPERSEDED = [
 ]
 
 
+# What these notes are also called, when spoken aloud.
+#
+# Recall is lexical: it matches the words in a question against the words in a
+# note. That works when the question borrows the note's vocabulary and fails
+# when it does not — "what is stopping me getting paid" shares no word with a
+# note called "What is blocking revenue", and "what do i charge" shares none
+# with "Pricing", so both recalled nothing at all. Spoken questions are the
+# ones that miss, which matters here because speaking is the whole interface.
+#
+# Each line was added against a question that was measured to miss. These are
+# names, not claims — nothing here asserts anything about the business that the
+# note body does not already say.
+ALIASES = {
+    "What is blocking revenue": "blockers, blocked, what is stopping me, "
+                                "getting paid, what is left to do, admin",
+    "Traction": "how many clients, clients, customers, paying, money, sales, "
+                "results, progress, how is it going",
+    "Pricing": "charge, what do i charge, cost, how much, price, fees",
+    "Tradies": "who is this for, audience, plumbers, sparkies, builders, "
+               "my customers",
+    "Risk — Australian SMS rules": "legal, is it legal, compliance, consent, "
+                                   "spam, texting rules",
+    "Stripe billing": "payments, take payments, card, checkout, subscription",
+    "Missed call text back": "what it does, how it works, auto text, "
+                             "text back, sms reply",
+}
+
+
 def body_for(title, ntype, text, links):
     link_line = ("\n\n" + " ".join(f"[[{l}]]" for l in links)) if links else ""
-    return (f"---\ntype: {ntype}\nupdated: {TODAY}\n---\n\n"
+    alias_line = f"aliases: {ALIASES[title]}\n" if title in ALIASES else ""
+    return (f"---\ntype: {ntype}\n{alias_line}updated: {TODAY}\n---\n\n"
             f"# {title}\n{text.rstrip()}{link_line}\n")
 
 

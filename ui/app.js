@@ -198,6 +198,28 @@ async function loadStatus() {
   } catch (e) { $('#pGateway').textContent = 'offline'; }
 }
 
+// Disk, memory and swap. `host()` has always computed these and only the
+// Telegram /status ever read them — so the three things that have actually
+// taken JARVIS off the air were being measured and never shown on the screen
+// built to show whether it is working. Amber is worth a look, pink is the
+// state that ends the turn.
+function gauge(el, pct, warn, hot, suffix) {
+  if (pct === undefined || pct === null) { el.textContent = '—'; el.className = ''; return; }
+  el.textContent = pct + '%' + (suffix || '');
+  el.className = pct >= hot ? 'hot' : pct >= warn ? 'warn' : '';
+}
+
+async function loadHost() {
+  try {
+    var a = await (await fetch('/api/activity', { headers: headers() })).json();
+    var h = a.host || {};
+    gauge($('#sDisk'), h.disk_pct, 80, 90,
+          h.disk_free_gb !== undefined ? ' · ' + h.disk_free_gb + 'G free' : '');
+    gauge($('#sMem'), h.mem_pct, 75, 90);
+    gauge($('#sSwap'), h.swap_pct, 40, 70);
+  } catch (e) { /* the readout must never be what breaks the HUD */ }
+}
+
 /* ── the run ──────────────────────────────── */
 async function transmit(message, opts) {
   message = (message || '').trim();
@@ -588,5 +610,7 @@ window.addEventListener('DOMContentLoaded', function () {
   });
 
   setInterval(loadStatus, 20000);
+  loadHost();
+  setInterval(loadHost, 20000);
   log('ok', 'BOOT', 'HUD online · claude code · local vault');
 });

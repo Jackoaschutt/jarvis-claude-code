@@ -114,6 +114,68 @@ it describes one specific business. The rule it follows is the one that
 matters — where something is not known, there is a note saying so rather than
 a plausible number, because these notes become things Claude believes.
 
+## How recall works
+
+Recall decides two things at once: which notes go into Claude's system prompt,
+and which node the graph focuses. So it is worth knowing what it does.
+
+It is BM25F over the whole note body, with the title as a weighted field, one
+hop of graph expansion, and a mild recency nudge from `updated:`. Standard
+library, no index on disk — the vault is the only source of truth, and the
+index rebuilds whenever a file's modification time changes. A full reindex of
+133 notes takes about 7 ms; a lookup, well under a millisecond.
+
+Three things follow for how you write notes:
+
+- **Everything in the note counts.** Recall reads the whole body, not a
+  preview of it, so a detail buried at the end is as findable as the first
+  line.
+- **Titles are the strongest signal.** Name a note what you would call it out
+  loud. Asking about "pricing" focuses the note called `Pricing`, not whatever
+  else mentions the word.
+- **Links are part of recall, not decoration.** A note adjacent to a hit
+  inherits part of its score, so asking about the ad campaign also surfaces
+  `[[What is blocking revenue]]`. An unlinked note is an island and is harder
+  to reach.
+- **`aliases:` is how you fix a miss.** Recall matches words, so a question
+  phrased in other words than the note finds nothing: "what is stopping me
+  getting paid" shares no word with a note called `What is blocking revenue`,
+  and "what do i charge" shares none with `Pricing`. Both recalled nothing at
+  all until the notes declared what they are also called.
+
+```markdown
+---
+type: note
+aliases: charge, what do i charge, cost, how much, price, fees
+updated: 2026-11-25
+---
+```
+
+Spoken questions are the ones that miss, which matters when speaking is the
+whole interface. On the fifteen questions this was tuned against, the right
+note went from seven to thirteen in the four that get injected — the aliases
+did that, not the scoring.
+
+Short words work — `car`, `fee`, `ROI` — and word endings are forgiven, so
+"price" finds `Pricing` and "tradie" finds `Tradies`. Function words are
+ignored, so "what about the" recalls nothing rather than everything; a
+question that is *entirely* function words, like "who is this for", is matched
+against note names and aliases instead.
+
+## Orchestration, and what is deliberately not installed
+
+There is a `ruflo` skill under `.agents/skills/ruflo/` covering
+[ruflo](https://github.com/ruvnet/ruflo) — rUv's multi-agent orchestration
+layer — for work that genuinely needs coordinated agents.
+
+It is not initialised into this project, for two reasons worth stating. Its
+`agent_execute` path dispatches on `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY` /
+`OLLAMA_API_KEY`, so swarms are metered API usage rather than subscription
+work. And `ruflo init` writes `.mcp.json` and `.claude/settings.json`, which
+`claude -p` would then load on every spoken turn — a large tool surface and a
+hook set charged against a voice interface that is not using them. Its
+coordination tools run locally and are fine; the skill says which is which.
+
 ## Commands
 
 | command | does |
@@ -219,6 +281,30 @@ All optional, all in `.env` — see `.env.example`.
 | `JARVIS_PERMISSION` | `bypassPermissions` | full tool access, no prompts — see Security notes |
 | `JARVIS_WORKDIR` | `~` | what Claude can see |
 | `CLAUDE_CMD` | auto-detected | absolute path if `claude` isn't on PATH |
+
+### What the brain can read
+
+`JARVIS_WORKDIR` is the directory `claude -p` runs in, and `.env.example` sets
+it to `~` on purpose — so JARVIS can see every project on the box, not just
+this one.
+
+That has a consequence worth knowing. Claude Code reads `CLAUDE.md` from the
+working directory and its parents, and finds skills under `.claude/skills`
+there. Neither walks *down* into subdirectories. So with the default workdir,
+this repo's `CLAUDE.md` and `.agents/skills/` sit below where the brain is
+looking and never load — JARVIS runs knowing nothing about itself, its vault,
+or that an API key would bypass the subscription.
+
+```bash
+./link_context.sh          # show what it would do
+./link_context.sh --yes    # link it
+```
+
+Two symlinks, git stays the single source of truth, re-running is safe, and it
+will not overwrite a `CLAUDE.md` you wrote yourself — it prints the `@` import
+line to add instead. `setup.sh` and `deploy/install.sh` both run it. If you
+point `JARVIS_WORKDIR` at this repo instead, there is nothing to link and the
+script says so.
 
 ## On your phone
 
@@ -382,6 +468,8 @@ installer caps it tighter still, and it warns if the disk is above 85%.
 server.py      HTTP + NDJSON streaming, token auth
 runtime.py     drives `claude -p --output-format stream-json`
 memory.py      vault -> graph, recall, per-turn context
+CLAUDE.md      standing context for the brain, read every turn
+link_context.sh  puts CLAUDE.md + skills where the brain looks
 commands.py    slash commands + demo fixtures
 voice.py       Fish Audio TTS/STT (optional)
 seed_vault.py  writes the sample vault

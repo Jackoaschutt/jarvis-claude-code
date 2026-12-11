@@ -203,6 +203,8 @@ body.live .reactor-mini span{animation:pulse 1.4s ease-in-out infinite}
   border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:10px}
 .statgrid div{background:#08111b;padding:7px 9px}
 .statgrid span{display:block;font-size:8px;letter-spacing:.16em;color:var(--cy-dim);margin-bottom:2px}
+.statgrid b.warn{color:var(--amber)}
+.statgrid b.hot{color:var(--pink)}
 .statgrid b{font-size:10.5px;color:var(--ink);font-weight:500;overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap;display:block}
 .log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:90px}
