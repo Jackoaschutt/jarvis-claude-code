@@ -30,7 +30,7 @@ Only the agent definitions. 11 MB of ~80 MB upstream.
 | `agents/` | 72 agent definitions |
 | `commands/` | 99 slash commands |
 | `rules/` | 122 files across 22 rule sets |
-| `hooks/` | 10 files, including a 56 KB `hooks.json` |
+| `hooks/` | 9 files (upstream's 56 KB `hooks.json` was removed — see [Audit](#audit)) |
 
 ## What was left behind
 
@@ -67,14 +67,24 @@ out of logs before writing), not collection.
 
 Two findings worth acting on:
 
-- **`hooks/hooks.json` cannot work in this vendoring.** It registers 28 matcher
-  blocks across 8 lifecycle events, each dispatching through a minified inline
-  `node -e` to `scripts/hooks/lifecycle-hook-bootstrap.js`,
+- **`hooks/hooks.json` could not work in this vendoring — now removed.** It
+  registered 28 matcher blocks across 8 lifecycle events, each dispatching
+  through a minified inline `node -e` to
+  `scripts/hooks/lifecycle-hook-bootstrap.js`,
   `scripts/hooks/plugin-hook-bootstrap.js` or
   `scripts/hooks/posttooluse-dispatcher.js` — and `scripts/` was not vendored.
-  Registered, it would fail rather than work. It is also the least reviewable
-  artifact here: 53 KB of minified JavaScript inlined into JSON. Prefer deleting
-  it over carrying a broken, unreadable config.
+  Registered, it would have failed rather than worked, and at 53 KB of minified
+  JavaScript inlined into JSON it was the least reviewable artifact in the tree.
+  Deleted rather than carried. Restore it from upstream if `scripts/` is ever
+  vendored too.
+
+  **The same defect remains in four siblings**, which were left in place:
+  `hooks/qoder-hooks.json`, `hooks/codex-hooks.json` and
+  `hooks/memory-persistence/hooks.json` all dispatch into the same absent
+  `scripts/hooks/`, and `hooks/antigravity-hooks.json` uses the same inline
+  `node -e` pattern. `hooks/hooks.metadata.json` is the fingerprint index for
+  the entries that `hooks.json` held, so it now describes nothing. None of these
+  is loaded by anything; they are dead weight rather than a hazard.
 - **`continuous-learning-v2` starts a background daemon.** Seven of the 23
   executables are its. Registered as a hook it logs every tool call to a local
   JSONL, **auto-starts a daemon on the first hook fire** (lazy-start, `nohup`),
@@ -125,6 +135,11 @@ cp -a /tmp/ecc-sync/LICENSE vendor/ecc/LICENSE
 
 Then update the commit, date and version in the table above, and review the
 diff for anything that changed under a path JARVIS has come to depend on.
+
+Note that this restores `hooks/hooks.json`, which was deliberately deleted (see
+[Audit](#audit)). Delete it again after re-syncing, unless `scripts/` is being
+vendored this time — in which case the hook wiring would actually resolve, and
+the 53 KB of minified inline JavaScript wants reading before it is registered.
 
 Local edits to vendored files are lost on re-sync. If you need to change
 something, keep the change outside `vendor/` where it will survive.
