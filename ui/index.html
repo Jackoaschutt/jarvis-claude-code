@@ -18,33 +18,70 @@
     </div>
     <span class="demo-badge" id="demoBadge" hidden>DEMO</span>
   </div>
-  <div class="pills">
-    <div class="pill"><i class="dot ok"></i><span>Gateway</span><b id="pGateway">booting</b></div>
-    <div class="pill"><i class="dot ok"></i><span>Brain</span><b id="pBrain">Claude CLI</b></div>
-    <div class="pill"><i class="dot warn"></i><span>Voice</span><b id="pVoice">browser</b></div>
+
+  <div class="titleblock">
+    <div class="bigname">J.A.R.V.I.S.</div>
+    <div class="expand">Just A Rather Very Intelligent System</div>
+  </div>
+
+  <div class="clockblock">
+    <div class="clock" id="clock">--:--</div>
+    <div class="clockmeta"><span id="clockDate">—</span></div>
+    <div class="clockmeta dim"><span id="clockUp">—</span></div>
   </div>
 </header>
+
+<div class="pills">
+  <div class="pill"><i class="dot ok"></i><span>Gateway</span><b id="pGateway">booting</b></div>
+  <div class="pill"><i class="dot ok"></i><span>Brain</span><b id="pBrain">Claude CLI</b></div>
+  <div class="pill"><i class="dot warn"></i><span>Voice</span><b id="pVoice">browser</b></div>
+</div>
 
 <main class="grid">
 
   <!-- ── left rail ─────────────────────────────── -->
   <aside class="rail left">
-    <section class="panel">
+    <section class="panel framed">
+      <h2>JARVIS System</h2>
+      <ul class="sysrows">
+        <li><span>Data</span><b id="sysData">—</b></li>
+        <li><span>Uplink</span><b id="sysUplink">—</b></li>
+        <li><span>Audio in</span><b id="sysAudio">—</b></li>
+        <li><span>Wake word</span><b id="sysWake">“Jarvis”</b></li>
+        <li><span>Response</span><b id="sysResponse">—</b></li>
+        <li><span>Display</span><b id="sysDisplay">full</b></li>
+      </ul>
+    </section>
+
+    <!-- High in the rail on purpose. The disk gauge is the reading that has
+         actually taken this deployment down, twice, and it should never need
+         scrolling to. -->
+    <section class="panel framed">
+      <h2>Telemetry</h2>
+      <ul class="bars" id="bars">
+        <li><span>Processor</span><i class="bar"><u id="barLoad"></u></i><b id="valLoad">—</b></li>
+        <li><span>Memory</span><i class="bar"><u id="barMem"></u></i><b id="valMem">—</b></li>
+        <li><span>Swap</span><i class="bar"><u id="barSwap"></u></i><b id="valSwap">—</b></li>
+        <li><span>Disk</span><i class="bar"><u id="barDisk"></u></i><b id="valDisk">—</b></li>
+      </ul>
+    </section>
+
+    <section class="panel framed">
+      <h2>Command Matrix</h2>
+      <div class="matrix" id="matrix"></div>
+    </section>
+
+    <section class="panel framed">
+      <h2>Top Hubs</h2>
+      <ul class="hubs" id="hubs"></ul>
+    </section>
+
+    <section class="panel framed inspectorpanel">
       <h2>Inspector</h2>
       <div id="inspector" class="inspector">
         <p class="hint">Click a node to focus it — only that node and its connections
         light up, and you can read its note here. Shift-click a second node to trace the path.</p>
       </div>
-    </section>
-
-    <section class="panel">
-      <h2>Command Matrix</h2>
-      <div class="matrix" id="matrix"></div>
-    </section>
-
-    <section class="panel grow">
-      <h2>Top Hubs</h2>
-      <ul class="hubs" id="hubs"></ul>
       <p class="foot">drag · scroll to zoom · shift-click to trace</p>
     </section>
   </aside>
@@ -61,7 +98,20 @@
     <div class="canvaswrap">
       <div class="reactor-halo"></div>
       <canvas id="graph"></canvas>
-      <div class="corestate" id="coreState"><b>STANDBY</b><span>awaiting uplink</span></div>
+      <!-- The instrument ring. Decoration, drawn over the graph and never
+           taking a click, so the graph underneath stays draggable. -->
+      <svg class="instrument" id="instrument" viewBox="0 0 400 400" aria-hidden="true">
+        <circle cx="200" cy="200" r="190" class="ir thin"/>
+        <circle cx="200" cy="200" r="176" class="ir hair"/>
+        <circle cx="200" cy="200" r="150" class="ir hair"/>
+        <g id="instTicks"></g>
+        <g id="instMarks"></g>
+        <text x="200" y="22"  class="card">N</text>
+        <text x="385" y="205" class="card">E</text>
+        <text x="200" y="393" class="card">S</text>
+        <text x="15"  y="205" class="card">W</text>
+      </svg>
+      <div class="corestate" id="coreState"><b>STANDBY</b><span>awaiting wake word</span></div>
     </div>
 
     <section class="convo" id="convo">
@@ -79,12 +129,19 @@
 
   <!-- ── right rail ────────────────────────────── -->
   <aside class="rail right">
-    <section class="panel">
+    <section class="panel framed">
+      <h2>Recently Built</h2>
+      <ul class="recent" id="recent">
+        <li class="none">nothing logged yet</li>
+      </ul>
+    </section>
+
+    <section class="panel framed">
       <h2>Filter</h2>
       <ul class="filter" id="filter"></ul>
     </section>
 
-    <section class="panel dialpanel">
+    <section class="panel framed dialpanel">
       <div class="dial" id="dial">
         <svg viewBox="0 0 200 200" class="dialsvg">
           <circle cx="100" cy="100" r="86" class="ring base"/>
@@ -101,7 +158,7 @@
       <div class="clibadge" id="cliBadge">CLAUDE CLI</div>
     </section>
 
-    <section class="panel grow">
+    <section class="panel framed grow">
       <h2>Action Log <em id="liveTag">live telemetry</em></h2>
       <div class="statgrid">
         <div><span>SESSION</span><b id="sSession">—</b></div>
@@ -115,6 +172,10 @@
     </section>
   </aside>
 </main>
+
+<!-- The strip along the bottom of the reference. These are the real slash
+     commands, numbered, so the keypad reading is true rather than set dressing. -->
+<footer class="strip" id="strip"></footer>
 
 <script src="graph.js"></script>
 <script src="app.js"></script>

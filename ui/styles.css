@@ -40,7 +40,8 @@ body::before{ /* faint grid, straight from the Hermes HUD */
   text-shadow:0 0 18px rgba(95,228,255,.35)}
 .demo-badge{font-size:9px;letter-spacing:.2em;padding:3px 8px;border-radius:4px;
   color:var(--amber);border:1px solid rgba(255,179,64,.45);background:rgba(255,179,64,.08)}
-.pills{display:flex;gap:8px}
+.pills{display:flex;gap:8px;padding:8px 20px;border-bottom:1px solid var(--line);
+  flex:0 0 auto;z-index:5}
 .pill{display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:8px;
   background:var(--panel);border:1px solid var(--line);font-size:10px}
 .pill span{color:var(--ink-dim);text-transform:uppercase;letter-spacing:.12em}
@@ -88,8 +89,11 @@ body::before{ /* faint grid, straight from the Hermes HUD */
 .rail.right .filter{max-height:212px}
 .dialpanel{flex:0 0 auto}
 .rail.right .panel.grow{flex:1 1 auto;min-height:210px}
-/* Proportional so a long inspector note can never push Top Hubs off-screen. */
-.rail.left .panel:first-child{flex:0 1 auto;max-height:34%;overflow:auto}
+/* Proportional so a long inspector note can never push the panels below it
+   off-screen. Bound to the inspector by name rather than by being first in the
+   rail: it stopped being first when the instrument layout put the system block
+   above it, and a cap written for one panel silently clipped another. */
+.rail.left .panel.inspectorpanel{flex:0 1 auto;max-height:34%;overflow:auto}
 .rail.left .panel:nth-child(2){flex:0 0 auto}
 .rail.left .panel.grow{flex:1 1 auto;min-height:96px}
 .inspector{overflow:auto;min-height:0}
@@ -256,4 +260,121 @@ body.live .reactor-mini span{animation:pulse 1.4s ease-in-out infinite}
   .stagetools{order:3}
   .canvaswrap{order:4;flex:0 0 auto;height:44vh;min-height:0}
   .log{max-height:44vh}
+}
+
+
+/* ══ instrument panel ══════════════════════════
+   The reference HUD's language: a centred wordmark, a clock block, corner
+   brackets instead of full borders, labelled rows, bar gauges and a numbered
+   command strip. Every value these show is read from /api/status or
+   /api/activity — there is deliberately no weather, traffic or flight panel,
+   because JARVIS has no such data and a gauge that invents its number is
+   worse than no gauge. */
+
+/* ── title block ───────────────────────────── */
+.titleblock{text-align:center;flex:1 1 auto;pointer-events:none}
+.bigname{font-size:19px;letter-spacing:.54em;color:var(--cy);font-weight:500;
+  text-shadow:0 0 22px rgba(95,228,255,.4)}
+.expand{font-size:8px;letter-spacing:.3em;text-transform:uppercase;color:var(--cy-dim);
+  margin-top:4px}
+
+/* ── clock ─────────────────────────────────── */
+.clockblock{text-align:right;flex:0 0 auto;min-width:150px}
+.clock{font-size:27px;letter-spacing:.07em;color:var(--ink);line-height:1.05;
+  font-variant-numeric:tabular-nums;text-shadow:0 0 16px rgba(95,228,255,.25)}
+.clockmeta{font-size:8px;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--cy-dim);margin-top:5px}
+.clockmeta.dim{color:var(--ink-dim);opacity:.75}
+
+/* ── corner brackets ───────────────────────── */
+/* The reference frames panels with four L-marks rather than a box. Drawn with
+   two gradients on a pseudo-element, so it costs no markup. */
+.panel.framed{position:relative;border-color:transparent;
+  background:linear-gradient(var(--panel),var(--panel)) padding-box}
+.panel.framed::before,.panel.framed::after{content:"";position:absolute;
+  width:13px;height:13px;pointer-events:none;border-color:var(--line-hot)}
+.panel.framed::before{left:-1px;top:-1px;border-left:1px solid;border-top:1px solid}
+.panel.framed::after{right:-1px;bottom:-1px;border-right:1px solid;border-bottom:1px solid}
+.panel.framed{box-shadow:inset 0 0 0 1px rgba(80,160,200,.09)}
+
+/* ── labelled rows (system block) ──────────── */
+.sysrows{list-style:none;display:flex;flex-direction:column;gap:6px}
+.sysrows li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  font-size:10px;padding-bottom:5px;border-bottom:1px solid rgba(80,160,200,.08)}
+.sysrows li:last-child{border-bottom:none;padding-bottom:0}
+.sysrows span{color:var(--ink-dim);text-transform:uppercase;letter-spacing:.17em}
+.sysrows b{color:var(--cy);font-weight:500;letter-spacing:.08em;text-align:right;
+  font-variant-numeric:tabular-nums}
+
+/* ── bar gauges ────────────────────────────── */
+.bars{list-style:none;display:flex;flex-direction:column;gap:9px}
+.bars li{display:grid;grid-template-columns:54px 1fr 38px;align-items:center;gap:9px;
+  font-size:9px}
+.bars span{color:var(--ink-dim);text-transform:uppercase;letter-spacing:.14em}
+.bars b{color:var(--cy);font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+/* Segmented rather than smooth: the reference reads as a row of lit cells. */
+.bar{display:block;height:7px;background:
+  repeating-linear-gradient(90deg,rgba(80,160,200,.16) 0 3px,transparent 3px 5px);
+  position:relative;overflow:hidden}
+.bar u{position:absolute;inset:0 100% 0 0;display:block;background:
+  repeating-linear-gradient(90deg,var(--cy) 0 3px,transparent 3px 5px);
+  box-shadow:0 0 9px rgba(95,228,255,.4);transition:inset .5s ease}
+.bars li.hot b{color:var(--amber)}
+.bars li.hot .bar u{background:
+  repeating-linear-gradient(90deg,var(--amber) 0 3px,transparent 3px 5px);
+  box-shadow:0 0 9px rgba(255,179,64,.45)}
+
+/* ── recently built ────────────────────────── */
+.recent{list-style:none;display:flex;flex-direction:column;gap:7px}
+.recent li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  font-size:10px;padding-bottom:6px;border-bottom:1px solid rgba(80,160,200,.08)}
+.recent li:last-child{border-bottom:none;padding-bottom:0}
+.recent li b{color:var(--ink);font-weight:400;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.recent li span{color:var(--cy-dim);letter-spacing:.1em;flex:0 0 auto;
+  font-variant-numeric:tabular-nums}
+.recent li.none{color:var(--ink-dim);opacity:.6;border-bottom:none}
+
+/* ── instrument ring over the graph ────────── */
+.instrument{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.instrument .ir{fill:none;stroke:rgba(95,228,255,.14)}
+.instrument .ir.hair{stroke:rgba(95,228,255,.07)}
+.instrument .tick{stroke:rgba(95,228,255,.3)}
+.instrument .tick.major{stroke:rgba(95,228,255,.55)}
+.instrument .mark{fill:rgba(95,228,255,.4)}
+.instrument .card{fill:var(--cy-dim);font-family:var(--mono);font-size:10px;
+  letter-spacing:.2em;text-anchor:middle}
+
+/* ── command strip ─────────────────────────── */
+.strip{display:flex;flex-wrap:wrap;gap:0 18px;padding:9px 20px;
+  border-top:1px solid var(--line);flex:0 0 auto;font-size:9px;
+  letter-spacing:.16em;text-transform:uppercase;color:var(--ink-dim)}
+.strip b{color:var(--cy-dim);font-weight:500;margin-right:5px}
+.strip button{background:none;border:none;cursor:pointer;font:inherit;
+  letter-spacing:inherit;text-transform:inherit;color:inherit;padding:2px 0}
+.strip button:hover{color:var(--cy)}
+
+@media (max-width:820px){
+  .titleblock{display:none}
+  .topbar{flex-wrap:nowrap;gap:10px}
+  .clockblock{min-width:0}
+  .clock{font-size:20px}
+  .pills{flex-wrap:wrap;padding:8px 10px}
+  .strip{padding:9px 10px;gap:0 12px}
+  .bars li{grid-template-columns:46px 1fr 34px}
+}
+
+
+/* ── rails that do not clip ────────────────── */
+/* The instrument layout puts five panels in the left rail, which is taller
+   than the viewport row. Without this the last ones are cut off mid-row and
+   look broken rather than scrollable. */
+.rail{overflow-y:auto;overflow-x:hidden;padding-right:3px}
+.rail > .panel:not(.grow){flex-grow:0;flex-shrink:0;flex-basis:auto}
+.rail > .panel.grow{flex:1 1 auto;min-height:120px}
+.inspector{flex:1 1 auto;min-height:0;overflow-y:auto}
+.panel .foot{flex:0 0 auto;margin-top:9px}
+@media (max-width:820px){
+  .rail{overflow:visible}
+  .rail > .panel.grow{min-height:0}
 }

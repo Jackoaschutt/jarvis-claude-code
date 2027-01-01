@@ -324,6 +324,14 @@ def host():
     except (OSError, ValueError, IndexError):
         pass
     try:
+        # One-minute load against core count. The HUD wants a 0-100 gauge and
+        # this is the only honest one available without sampling /proc/stat
+        # twice, which would mean holding state between requests.
+        load = float(pathlib.Path("/proc/loadavg").read_text().split()[0])
+        out["load_pct"] = min(100, round(load * 100 / (os.cpu_count() or 1)))
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
         out["uptime_s"] = int(float(pathlib.Path("/proc/uptime").read_text().split()[0]))
     except (OSError, ValueError, IndexError):
         pass
