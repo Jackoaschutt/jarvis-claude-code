@@ -168,6 +168,103 @@ function renderMatrix() {
   });
 }
 
+/* ── instrument panel ─────────────────────── */
+/* Everything below reads from /api/status and /api/activity. Nothing here
+   invents a number: a gauge with a made-up reading is worse than no gauge,
+   because you cannot tell which kind you are looking at. */
+
+function drawInstrument() {
+  var ticks = '', marks = '', i, a, r1, r2, major;
+  for (i = 0; i < 72; i++) {
+    a = (i / 72) * Math.PI * 2 - Math.PI / 2;
+    major = i % 6 === 0;
+    r1 = major ? 168 : 176; r2 = major ? 190 : 183;
+    ticks += '<line class="tick' + (major ? ' major' : '') + '"' +
+      ' x1="' + (200 + Math.cos(a) * r1).toFixed(1) + '" y1="' + (200 + Math.sin(a) * r1).toFixed(1) +
+      '" x2="' + (200 + Math.cos(a) * r2).toFixed(1) + '" y2="' + (200 + Math.sin(a) * r2).toFixed(1) + '"/>';
+  }
+  for (i = 0; i < 4; i++) {                    // the four corner chevrons
+    a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    var x = 200 + Math.cos(a) * 160, y = 200 + Math.sin(a) * 160;
+    marks += '<polygon class="mark" points="' +
+      (x - 5) + ',' + (y + 4) + ' ' + (x + 5) + ',' + (y + 4) + ' ' + x + ',' + (y - 5) + '"/>';
+  }
+  $('#instTicks').innerHTML = ticks;
+  $('#instMarks').innerHTML = marks;
+}
+
+function fmtAgo(sec) {
+  sec = Math.max(0, Math.round(sec));
+  if (sec < 60) return sec + 's';
+  if (sec < 3600) return Math.floor(sec / 60) + 'm ' + (sec % 60) + 's';
+  if (sec < 86400) return Math.floor(sec / 3600) + 'h ' + Math.floor((sec % 3600) / 60) + 'm';
+  return Math.floor(sec / 86400) + 'd ' + Math.floor((sec % 86400) / 3600) + 'h';
+}
+
+function tickClock() {
+  var d = new Date();
+  $('#clock').textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  $('#clockDate').textContent = d.toLocaleDateString([], {
+    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
+  });
+  // Uptime is counted forward from the last poll rather than refetched every
+  // second, so the clock block stays live between twenty-second polls.
+  if (window.__upAt) $('#clockUp').textContent =
+    'up ' + fmtAgo(window.__upBase + (Date.now() - window.__upAt) / 1000);
+}
+
+function setBar(name, pct) {
+  var fill = $('#bar' + name), val = $('#val' + name);
+  if (!fill || !val) return;
+  if (pct == null) { val.textContent = '—'; fill.style.inset = '0 100% 0 0'; return; }
+  fill.style.inset = '0 ' + (100 - pct) + '% 0 0';
+  val.textContent = pct + '%';
+  fill.closest('li').classList.toggle('hot', pct >= 85);
+}
+
+async function loadActivity() {
+  try {
+    var a = await (await fetch('/api/activity', { headers: headers() })).json();
+    var h = a.host || {};
+
+    setBar('Load', h.load_pct); setBar('Mem', h.mem_pct);
+    setBar('Swap', h.swap_pct); setBar('Disk', h.disk_pct);
+
+    if (h.uptime_s != null) { window.__upBase = h.uptime_s; window.__upAt = Date.now(); }
+
+    $('#sysData').textContent = (GRAPH.total || 0) + ' notes';
+    $('#sysUplink').textContent = a.busy ? 'working' : 'connected';
+    $('#sysAudio').textContent = window.__serverSTT ? String(window.__serverSTT) : 'browser';
+    $('#sysResponse').textContent = a.busy && a.since
+      ? fmtAgo(Date.now() / 1000 - a.since)
+      : (a.done && a.since ? fmtAgo(a.done - a.since) : '—');
+
+    var core = $('#coreState');
+    if (a.busy) {
+      core.innerHTML = '<b>WORKING</b><span>' + esc((a.message || '').slice(0, 54)) + '</span>';
+    } else if (!running) {
+      core.innerHTML = '<b>STANDBY</b><span>awaiting wake word</span>';
+    }
+
+    var rec = a.recent || [];
+    $('#recent').innerHTML = rec.length
+      ? rec.map(function (r) {
+          return '<li><b>' + esc(r.title || 'untitled') + '</b><span>' +
+                 esc((r.date || '').slice(5)) + '</span></li>';
+        }).join('')
+      : '<li class="none">nothing logged yet</li>';
+  } catch (e) { /* the readout must never be what breaks the HUD */ }
+}
+
+function renderStrip() {
+  $('#strip').innerHTML = MATRIX.map(function (m, i) {
+    return '<button data-cmd="' + m[0] + '"><b>' + (i + 1) + '</b>' + m[0].slice(1) + '</button>';
+  }).join('');
+  Array.prototype.forEach.call($('#strip').children, function (b) {
+    b.onclick = function () { transmit(b.dataset.cmd); };
+  });
+}
+
 /* ── data ─────────────────────────────────── */
 async function loadGraph(force) {
   var res = await fetch('/api/graph' + (force ? '?force=1' : ''), { headers: headers() });
@@ -587,6 +684,9 @@ window.addEventListener('DOMContentLoaded', function () {
     if (e.key === '/' && document.activeElement !== $('#ask')) { e.preventDefault(); $('#ask').focus(); }
   });
 
+  drawInstrument(); renderStrip();
+  tickClock(); setInterval(tickClock, 1000);
+  loadActivity(); setInterval(loadActivity, 20000);
   setInterval(loadStatus, 20000);
   log('ok', 'BOOT', 'HUD online · claude code · local vault');
 });
